@@ -246,6 +246,25 @@ body[data-v=amon] .mkonly,body[data-v=pmon] .mkonly,body[data-v=aday] .sfld,body
 .hetbl mark{background:var(--note);color:var(--noteInk);border-radius:3px;padding:0 1px}
 .heempty{padding:28px 8px;color:var(--mute)}
 @media(max-width:820px){.hetbl .mk,.hetbl th.mk{display:none}}
+.lockst{font-size:13px;font-weight:900;color:var(--pen);white-space:nowrap}
+#lockOff:not(:disabled){border-color:var(--pen);color:var(--pen)}
+#lockOn:disabled{opacity:.35}
+body.locked #tbl .cell button,body.locked #tbl select,body.locked #tbl input,body.locked #tbl #addItem,body.locked #tbl .nm button,body.locked #tbl .sepdel,body.locked #tbl b.num{pointer-events:none}
+body.locked #tbl .cell button{opacity:.25}
+body.locked #tbl tbody td.c{background-image:repeating-linear-gradient(135deg,transparent 0 10px,rgba(120,120,120,.06) 10px 20px)}
+.goals{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.goals:empty{display:none}
+.goals .gt{font-size:12px;font-weight:900;color:var(--mute);margin-right:2px;white-space:nowrap}
+.goal{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:2px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);font-size:13px;white-space:nowrap}
+.goal .gl{font-weight:700}
+.goal b{font-size:17px;font-weight:900;color:var(--pen);font-variant-numeric:tabular-nums}
+.goal i{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+.goal .gb{position:relative;width:46px;height:6px;border-radius:3px;background:var(--tintB);overflow:hidden}
+.goal .gb u{position:absolute;left:0;top:0;bottom:0;background:var(--pen);border-radius:3px}
+.goal.done{border-color:var(--ok)}
+.goal.done b{color:var(--ok)}
+.goal.done .gb u{background:var(--ok)}
+.goal.done .gl::after{content:" ✓";color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
 .toast.show{opacity:1}
 @media(max-width:1300px){.bar h1{display:none}.sum{display:none}}
@@ -287,6 +306,10 @@ body[data-v=he] .sfld,body[data-v=he] .monly,body[data-v=he] .xonly{display:none
     <div class="sum donly">店舗合計<span>件数<b id="sCnt">0</b></span><span>CX<b id="sCx">0</b></span><span>KOS<b id="sKos">0</b></span></div>
     <div class="seg zoom donly" role="group" aria-label="表の表示倍率"><button id="zOut" aria-label="縮小（20%）">－</button><button class="zv" id="zVal" aria-label="倍率を100%に戻す">100%</button><button id="zIn" aria-label="拡大（20%）">＋</button></div>
     <button class="btn donly" id="att">👥 出勤スタッフ</button>
+    <button class="btn donly" id="lockOn">🔒 締め</button>
+    <button class="btn donly" id="lockOff" disabled>🔓 締め解除</button>
+    <span class="lockst donly" id="lockSt" hidden>締め済み（編集できません）</span>
+    <div class="goals donly" id="goals" aria-live="polite"></div>
   </div>
   <div class="wrap" id="wrap"><table id="tbl"></table></div>
   <div class="wrap" id="awrap" hidden></div>
@@ -314,12 +337,18 @@ body[data-v=he] .sfld,body[data-v=he] .monly,body[data-v=he] .xonly{display:none
 
 <div class="ov" id="ovSet"><div class="dlg" role="dialog" aria-labelledby="setTitle" style="width:min(760px,100%)">
   <h2 id="setTitle">設定</h2>
-  <div class="tabs" role="tablist"><button role="tab" data-tab="tStaff" aria-selected="true">スタッフマスタ</button><button role="tab" data-tab="tStore" aria-selected="false">店舗マスタ</button><button role="tab" data-tab="tMail" aria-selected="false">メール・その他</button></div>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="tStaff" aria-selected="true">スタッフマスタ</button><button role="tab" data-tab="tStore" aria-selected="false">店舗マスタ</button><button role="tab" data-tab="tGoal" aria-selected="false">当日目標</button><button role="tab" data-tab="tMail" aria-selected="false">メール・その他</button></div>
   <div id="tStaff"><div class="list"><table><thead><tr><th>店舗名</th><th>スタッフ名</th><th style="width:7em">社員番号</th><th style="width:48px"></th></tr></thead><tbody id="staffBody"></tbody></table></div>
     <div class="acts"><button class="btn" id="addStaff">＋ スタッフを追加</button></div></div>
   <div id="tStore" hidden><div class="list"><table><thead><tr><th style="width:4em">No</th><th>店舗名</th><th style="width:48px"></th></tr></thead><tbody id="storeBody"></tbody></table></div>
     <div class="acts"><button class="btn" id="addStore">＋ 店舗を追加</button></div>
     <p class="hint">店舗名を変えると、スタッフマスタの店舗名もまとめて変わります。</p></div>
+  <div id="tGoal" hidden>
+    <div class="row" style="display:grid;grid-template-columns:5em minmax(0,1fr);gap:10px;align-items:center;margin-bottom:12px"><label for="goalStore">店舗</label><select id="goalStore"></select></div>
+    <div class="list"><table><thead><tr><th>取組項目</th><th style="width:8em">目標数値</th><th style="width:48px"></th></tr></thead><tbody id="goalBody"></tbody></table></div>
+    <div class="acts"><button class="btn" id="addGoal">＋ 目標を追加</button></div>
+    <p class="hint">ここで設定した目標が、日別入力画面の上部に「現在の数値／目標」で表示されます。目標は店舗ごとに設定し、毎日同じ目標が表示されます。</p>
+  </div>
   <div id="tMail" hidden>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:12px;font-weight:700"><input type="checkbox" id="optDirect" style="width:24px;height:24px">件数の数字をタップして、直接入力できるようにする</label>
     <div class="row" style="display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center"><label for="mailTo">送信先アドレス</label><input type="email" id="mailTo" placeholder="例：manager@example.com" autocomplete="email"></div>
@@ -383,12 +412,13 @@ let writing = {};
 let undoStack = [];
 let db = null, unsubRows = null, unsubCfg = null, cfgPending = false, cfgTimer = null, cfgWriting = false, cfgDirty = false;
 let dl = null;
+let closed = false, unsubLock = null, unlockArm = 0;
 let editIdx = -1;
 
 function normCfg(c){
   c = c ? clone(c) : {};
   const o = { stores: Array.isArray(c.stores) ? c.stores : [], staff: Array.isArray(c.staff) ? c.staff : [],
-           items: Array.isArray(c.items) ? c.items : [], email: c.email || '', next: c.next || 100, mig: c.mig || 0, direct: c.direct !== false };
+           items: Array.isArray(c.items) ? c.items : [], email: c.email || '', next: c.next || 100, mig: c.mig || 0, direct: c.direct !== false, goals: c.goals && typeof c.goals === 'object' && !Array.isArray(c.goals) ? c.goals : {} };
   if (o.mig < 1) { o.items.forEach(it => { if (['アゲキュン', 'アマゾン新プラン同時'].includes((it.name || '').trim())) it.noxl = 1; }); o.mig = 1; }
   if (o.mig < 2) {
     const k = o.items.findIndex(it => (it.name || '').trim() === 'ドコモポイ活MAX');
@@ -437,6 +467,11 @@ function loadDay(){
   for (const k in timers) { clearTimeout(timers[k].t); flushRow(timers[k].i, timers[k].id, timers[k].arr); }
   timers = {};
   if (unsubRows) { unsubRows(); unsubRows = null; }
+  if (unsubLock) { unsubLock(); unsubLock = null; }
+  closed = false;
+  if (db) { const lid = dayId(); unsubLock = db.doc('days/' + lid).onSnapshot(s => { if (lid !== dayId()) return; const d = s.exists ? (s.data() || {}) : {}; closed = !!d.closed; applyLock(); }, () => {}); }
+  else closed = !!ls.get('lock:' + dayId());
+  applyLock();
   pending = {}; undoStack = []; updUndo();
   rows = prefill();
   if (db) {
@@ -585,8 +620,10 @@ function paintTotals(){
   $('#tcx').textContent = fmt(k.cx); $('#tkos').textContent = fmt(k.kos);
   if (view === 'today') renderToday();
   $('#sCnt').textContent = k.n; $('#sCx').textContent = fmt(k.cx); $('#sKos').textContent = fmt(k.kos);
+  paintGoals(k);
 }
 function bump(r, id, d, rec = true){
+  if (closed) { lockMsg(); return; }
   const cur = rows[r].c[id] || 0;
   const nv = Math.max(0, cur + d);
   if (nv === cur) return;
@@ -597,7 +634,7 @@ function bump(r, id, d, rec = true){
   paintTotals();
   saveRow(r);
 }
-function updUndo(){ const u = undoStack[undoStack.length - 1]; const b = $('#undo'); b.disabled = !u; }
+function updUndo(){ const u = undoStack[undoStack.length - 1]; const b = $('#undo'); b.disabled = !u || closed; }
 
 /* ---------- events: grid ---------- */
 function directOn(){ return cfg.direct !== false; }
@@ -630,6 +667,7 @@ $('#wrap').addEventListener('click', e => {
 });
 $('#wrap').addEventListener('change', e => {
   const t = e.target;
+  if (closed && (t.dataset.staff || t.dataset.pt)) { lockMsg(); render(); return; }
   if (t.dataset.staff) { const r = +t.dataset.staff; rows[r].staff = t.value; saveRow(r); }
   if (t.dataset.pt) { const it = cfg.items[+t.dataset.idx]; it[t.dataset.pt] = t.value === '' ? 0 : num(t.value); paintTotals(); saveCfg(); }
 });
@@ -691,7 +729,7 @@ $('#wrap').addEventListener('click', e => {
 });
 
 /* settings */
-$('#set').onclick = () => { renderMasters(); $('#mailTo').value = cfg.email || ''; $('#optDirect').checked = directOn(); open('#ovSet'); };
+$('#set').onclick = () => { renderMasters(); renderGoals(); $('#mailTo').value = cfg.email || ''; $('#optDirect').checked = directOn(); open('#ovSet'); };
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => { x.setAttribute('aria-selected', x === b); $('#' + x.dataset.tab).hidden = x !== b; });
 });
@@ -1514,7 +1552,7 @@ function openAtt(){
   $('#attBody').innerHTML = h;
   open('#ovAtt');
 }
-$('#att').onclick = openAtt;
+$('#att').onclick = () => { if (closed) { lockMsg(); return; } openAtt(); };
 $('#attBody').addEventListener('click', e => {
   const b = e.target.closest('[data-attall]'); if (!b) return;
   $('#attBody').querySelectorAll('[data-g="mine"] input').forEach(i => { i.checked = b.dataset.attall === '1'; });
@@ -1543,6 +1581,79 @@ $('#attOk').onclick = () => {
   if (over.length) msg += `。行が足りず入れられませんでした：${over.join('、')}`;
   toast(msg);
 };
+
+/* ---------- 締め（編集ロック） ---------- */
+function lockMsg(){ toast('締め済みのため編集できません。修正するときは「締め解除」を押してください'); }
+function applyLock(){
+  document.body.classList.toggle('locked', closed);
+  $('#lockOn').disabled = closed; $('#lockOff').disabled = !closed;
+  $('#lockOff').textContent = '🔓 締め解除'; unlockArm = 0;
+  $('#lockSt').hidden = !closed; $('#att').disabled = closed;
+  document.querySelectorAll('#tbl input.ci').forEach(i => i.blur());
+  updUndo();
+}
+$('#wrap').addEventListener('click', e => { if (closed && e.target.closest('#tbl button, #tbl b.num, #tbl select, #tbl input')) { e.preventDefault(); e.stopImmediatePropagation(); lockMsg(); } }, true);
+$('#wrap').addEventListener('keydown', e => { if (closed && e.target.closest('#tbl b.num, #tbl input, #tbl select') && e.key !== 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+async function setLock(v){
+  const id = dayId(), prev = closed;
+  closed = v; applyLock();
+  if (!db) { ls.set('lock:' + id, v); }
+  else {
+    try { await db.doc('days/' + id).set({ closed: v, at: Date.now() }); }
+    catch(e) { if (id === dayId()) { closed = prev; applyLock(); } toast('保存できませんでした（閲覧のみの権限の可能性があります）'); return; }
+  }
+  const [y, m, d] = date.split('-');
+  toast(v ? `${storeName()} ${+m}/${+d} を締めました（編集できません）` : `${storeName()} ${+m}/${+d} の締めを解除しました`);
+}
+$('#lockOn').onclick = () => { if (!closed) setLock(true); };
+$('#lockOff').onclick = () => {
+  if (!closed) return;
+  if (Date.now() - unlockArm > 3000) { unlockArm = Date.now(); $('#lockOff').textContent = 'もう一度押すと解除'; setTimeout(() => { if (closed && Date.now() - unlockArm >= 3000) { $('#lockOff').textContent = '🔓 締め解除'; } }, 3100); return; }
+  unlockArm = 0; setLock(false);
+};
+
+/* ---------- 当日目標 ---------- */
+const GOAL_SPECIAL = [['__kos', 'KOSポイント合計'], ['__cx', 'CXポイント合計'], ['__cnt', '件数合計']];
+function goalLabel(id){
+  const sp = GOAL_SPECIAL.find(x => x[0] === id); if (sp) return sp[1];
+  const it = cfg.items.find(i => i.id === id && !i.sp);
+  return it ? String(it.name || '').replace(/\s*\n\s*/g, '') : '';
+}
+function storeGoals(sid){ const g = cfg.goals && cfg.goals[String(sid)]; return Array.isArray(g) ? g : []; }
+function paintGoals(k){
+  const el = $('#goals'); if (!el) return;
+  const list = storeGoals(storeId).filter(g => g && g.item && goalLabel(g.item) && num(g.n) > 0);
+  if (!list.length) { el.innerHTML = ''; return; }
+  k = k || calc();
+  el.innerHTML = '<span class="gt">当日目標</span>' + list.map(g => {
+    const cur = g.item === '__kos' ? k.kos : g.item === '__cx' ? k.cx : g.item === '__cnt' ? k.n : (k.col[g.item] || 0);
+    const tgt = num(g.n), pct = Math.min(100, Math.round(cur / tgt * 100));
+    return `<span class="goal${cur >= tgt ? ' done' : ''}" title="達成率 ${pct}%"><span class="gl">${esc(goalLabel(g.item))}</span><b>${esc(fmt(cur))}</b><i>/ ${esc(fmt(tgt))}</i><span class="gb"><u style="width:${pct}%"></u></span></span>`;
+  }).join('');
+}
+let goalSid = null;
+function renderGoals(){
+  if (goalSid == null || !cfg.stores.some(s => String(s.id) === String(goalSid))) goalSid = storeId;
+  $('#goalStore').innerHTML = cfg.stores.map(s => `<option value="${esc(s.id)}"${String(s.id) === String(goalSid) ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  const opt = sel => `<option value="">（選択してください）</option><optgroup label="合計">` + GOAL_SPECIAL.map(x => `<option value="${x[0]}"${x[0] === sel ? ' selected' : ''}>${esc(x[1])}</option>`).join('') + '</optgroup><optgroup label="取組項目">' +
+    items().map(it => `<option value="${esc(it.id)}"${it.id === sel ? ' selected' : ''}>${esc(goalLabel(it.id))}</option>`).join('') + '</optgroup>';
+  const list = storeGoals(goalSid);
+  $('#goalBody').innerHTML = list.length ? list.map((g, i) => `<tr><td><select data-gf="item" data-i="${i}" aria-label="取組項目">${opt(g.item)}</select></td><td><input type="number" inputmode="numeric" min="0" data-gf="n" data-i="${i}" value="${esc(g.n ?? '')}" placeholder="例：3" aria-label="目標数値"></td><td><button class="x" data-gdel="${i}" aria-label="この目標を削除">×</button></td></tr>`).join('')
+    : '<tr><td colspan="3" class="hint" style="padding:14px 8px">まだ目標がありません。「＋ 目標を追加」から設定してください。</td></tr>';
+}
+function goalsFor(sid){ if (!cfg.goals || typeof cfg.goals !== 'object') cfg.goals = {}; const k = String(sid); if (!Array.isArray(cfg.goals[k])) cfg.goals[k] = []; return cfg.goals[k]; }
+$('#goalStore').onchange = e => { goalSid = e.target.value; renderGoals(); };
+$('#addGoal').onclick = () => { goalsFor(goalSid).push({ item: '', n: '' }); renderGoals(); const s = $('#goalBody').querySelector('tr:last-child select'); if (s) s.focus(); };
+$('#goalBody').addEventListener('change', e => {
+  const t = e.target; if (!t.dataset.gf) return;
+  const g = goalsFor(goalSid)[+t.dataset.i]; if (!g) return;
+  if (t.dataset.gf === 'item') g.item = t.value; else g.n = t.value === '' ? '' : Math.max(0, num(t.value));
+  saveCfg(); paintGoals();
+});
+$('#goalBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-gdel]'); if (!b) return;
+  goalsFor(goalSid).splice(+b.dataset.gdel, 1); saveCfg(); renderGoals(); paintGoals();
+});
 
 /* ---------- ハイエンドモデル一覧 ---------- */
 const HE_DEF = [{"id":"h01","model":"","name":"docomo certified端末全般","maker":"","date":"","price":"","note":""},{"id":"h02","model":"iPhone","name":"iPhone現行機種すべて","maker":"Apple","date":"","price":"","note":""},{"id":"h03","model":"SH-54E","name":"AQUOS R9 pro","maker":"AQUOS","date":"2024-12-05","price":"","note":""},{"id":"h04","model":"SH-51F","name":"AQUOS R10","maker":"AQUOS","date":"2025-07-10","price":"","note":""},{"id":"h05","model":"SH-51G","name":"AQUOS R11","maker":"AQUOS","date":"2026-07-09","price":"","note":""},{"id":"h06","model":"SH-53G","name":"AQUOS sense11","maker":"AQUOS","date":"2026-11-26","price":"","note":""},{"id":"h07","model":"SO-51F","name":"Xperia 1 VII","maker":"Xperia","date":"2025-06-05","price":"","note":""},{"id":"h08","model":"SO-51G","name":"Xperia 1 VIII","maker":"Xperia","date":"2026-06-11","price":"","note":""},{"id":"h09","model":"SO-52G","name":"Xperia 10 VIII","maker":"Xperia","date":"2026-10-08","price":"","note":""},{"id":"h10","model":"SC-51F","name":"Galaxy S25","maker":"Samsung Galaxy","date":"2025-02-14","price":"","note":""},{"id":"h11","model":"SC-55F","name":"Galaxy Z Flip7","maker":"Samsung Galaxy","date":"2025-08-01","price":"","note":""},{"id":"h12","model":"SC-56F","name":"Galaxy Z Fold7","maker":"Samsung Galaxy","date":"2025-08-01","price":"","note":""},{"id":"h13","model":"SC-51G","name":"Galaxy S26","maker":"Samsung Galaxy","date":"2026-03-12","price":"","note":""},{"id":"h14","model":"SC-52G","name":"Galaxy S26+","maker":"Samsung Galaxy","date":"2026-03-12","price":"","note":""},{"id":"h15","model":"SC-53G","name":"Galaxy S26 Ultra","maker":"Samsung Galaxy","date":"2026-03-12","price":"","note":""},{"id":"h16","model":"SC-55G","name":"Galaxy Z Flip8","maker":"Samsung Galaxy","date":"2026-08-07","price":"","note":""},{"id":"h17","model":"SC-56G","name":"Galaxy Z Fold8 Ultra","maker":"Samsung Galaxy","date":"2026-08-07","price":"","note":""},{"id":"h18","model":"SC-57G","name":"Galaxy Z Fold8","maker":"Samsung Galaxy","date":"2026-08-07","price":"","note":""},{"id":"h19","model":"F-51G","name":"arrows Alpha2","maker":"arrows","date":"2026-08-27","price":"","note":""},{"id":"h20","model":"","name":"Google Pixel 11","maker":"Google","date":"2026-08-20","price":152680,"note":"容量違いあり"},{"id":"h21","model":"","name":"Google Pixel 11 Pro","maker":"Google","date":"2026-08-20","price":194920,"note":"容量違いあり"},{"id":"h22","model":"","name":"Google Pixel 11 Pro XL","maker":"Google","date":"2026-08-20","price":235180,"note":"容量違いあり"},{"id":"h23","model":"","name":"Google Pixel 11 Pro Fold","maker":"Google","date":"2026-08-20","price":313280,"note":"容量違いあり"},{"id":"h24","model":"","name":"Google Pixel 10a","maker":"Google","date":"2026-04-14","price":108570,"note":"容量違いあり"},{"id":"h25","model":"","name":"Google Pixel 10 Pro Fold","maker":"Google","date":"2025-10-09","price":325820,"note":""}];
