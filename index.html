@@ -265,6 +265,7 @@ body.locked #tbl tbody td.c{background-image:repeating-linear-gradient(135deg,tr
 .goal.done b{color:var(--ok)}
 .goal.done .gb u{background:var(--ok)}
 .goal.done .gl::after{content:" ✓";color:var(--ok)}
+.msteps{margin:0 0 14px;padding-left:1.4em;font-size:14px;line-height:1.7}
 .toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
 .toast.show{opacity:1}
 @media(max-width:1300px){.bar h1{display:none}.sum{display:none}}
@@ -359,10 +360,12 @@ body[data-v=he] .sfld,body[data-v=he] .monly,body[data-v=he] .xonly{display:none
 
 <div class="ov" id="ovMail"><div class="dlg" role="dialog" aria-labelledby="mTitle">
   <h2 id="mTitle">メールで送る</h2>
-  <p style="margin:0 0 10px">Excelファイルの保存画面を開きました。iPadのClaudeアプリでは共有シートが開くので「メール」を選ぶと添付されます。Safariの場合はファイルに保存後、下のボタンでメールを作成し、ファイルを添付してください。</p>
+  <p style="margin:0 0 10px">Excelファイル（<b id="mFile"></b>）を用意しました。</p>
+  <ol class="msteps"><li>下の「📎 Excelを添付してメールを作成」を押す</li><li>出てきた一覧から「メール」（またはOutlook）を選ぶ</li><li>宛先欄を長押しして「ペースト」（宛先は自動でコピーされています）</li></ol>
   <div class="row" style="display:grid;grid-template-columns:6em minmax(0,1fr);gap:10px;align-items:center"><label>宛先</label><div class="mail" id="mAddr"></div></div>
   <div class="row" style="display:grid;grid-template-columns:6em minmax(0,1fr);gap:10px;align-items:center"><label>件名</label><div class="mail" id="mSubj"></div></div>
-  <div class="acts"><button class="btn" id="mCopy">宛先をコピー</button><button class="btn" id="mCopyBody">本文をコピー</button><a class="btn" id="mLink" style="display:inline-flex;align-items:center;text-decoration:none">メールアプリを開く</a><button class="btn" id="mAgain">もう一度ファイルを保存</button><span class="sp"></span><button class="btn pri" data-close>閉じる</button></div>
+  <button class="btn red" id="mShare" style="width:100%;min-height:56px;font-size:17px;margin-top:6px">📎 Excelを添付してメールを作成</button>
+  <div class="acts"><button class="btn" id="mCopy">宛先をコピー</button><button class="btn" id="mCopyBody">本文をコピー</button><a class="btn" id="mLink" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">添付なしでメールを開く</a><button class="btn" id="mAgain">Excelをファイルに保存</button><span class="sp"></span><button class="btn pri" data-close>閉じる</button></div>
 </div></div>
 
 <div class="ov" id="ovAtt"><div class="dlg" role="dialog" aria-labelledby="attTitle" style="width:min(760px,100%)">
@@ -935,7 +938,7 @@ async function saveFile(again){
     try { data = await buildFull(); }
     catch(e) { exporting = false; toast('Excelを作成できませんでした'); return 'none'; }
     exporting = false;
-    name = view === 'aday' ? `当日全店_${date.replace(/-/g, '')}.xlsx` : view === 'amon' ? `当月全店_${month.replace('-', '')}.xlsx` : isDayV() ? fileName() : `個人別月間_${storeName()}_${month.replace('-', '')}.xlsx`.replace(/[\\/:*?"<>|]/g, '_');
+    name = curName();
     lastFile = { data, name };
   }
   return deliver(data.slice(0), name);
@@ -973,9 +976,31 @@ function body(){
   return `${subject()} の件数表を添付します。\n\n${lines.join('\n')}\n\n店舗合計：件数 ${k.n} / CX ${fmt(k.cx)} / KOS ${fmt(k.kos)}\n`;
 }
 $('#xl').onclick = async () => { const r = await saveFile(); if (r === 'saved' || r === 'shared') toast('Excelを出力しました'); };
+function curName(){ return view === 'aday' ? `当日全店_${date.replace(/-/g, '')}.xlsx` : view === 'amon' ? `当月全店_${month.replace('-', '')}.xlsx` : isDayV() ? fileName() : `個人別月間_${storeName()}_${month.replace('-', '')}.xlsx`.replace(/[\\/:*?"<>|]/g, '_'); }
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+$('#mShare').onclick = () => {
+  if (!lastFile) { toast('Excelを用意できていません。もう一度「メールで送る」を押してください'); return; }
+  let f = null;
+  try { f = new File([lastFile.data.slice(0)], lastFile.name, { type: XLSX_TYPE }); } catch(e) {}
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+    if (cfg.email && navigator.clipboard) navigator.clipboard.writeText(cfg.email).catch(() => {});
+    navigator.share({ files: [f], title: subject(), text: body() })
+      .then(() => { $('#ovMail').classList.remove('show'); toast('メールを作成しました'); })
+      .catch(e => { if (!e || e.name !== 'AbortError') toast('共有画面を開けませんでした'); });
+    if (cfg.email) toast('宛先をコピーしました。メールの宛先欄に貼り付けてください');
+    return;
+  }
+  deliver(lastFile.data.slice(0), lastFile.name);
+};
 $('#mail').onclick = async () => {
-  const r = await saveFile();
-  if (r === 'shared') return;
+  if (exporting) return;
+  exporting = true; toast('Excelを作成しています…');
+  let data;
+  try { data = await buildFull(); }
+  catch(e) { exporting = false; toast('Excelを作成できませんでした'); return; }
+  exporting = false;
+  lastFile = { data, name: curName() };
+  $('#mFile').textContent = lastFile.name;
   $('#mAddr').textContent = cfg.email || '（未設定：設定 → メールで登録できます）';
   $('#mSubj').textContent = subject();
   $('#mLink').href = 'mailto:' + encodeURIComponent(cfg.email || '') + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(body());
