@@ -412,7 +412,7 @@ let writing = {};
 let undoStack = [];
 let db = null, unsubRows = null, unsubCfg = null, cfgPending = false, cfgTimer = null, cfgWriting = false, cfgDirty = false;
 let dl = null;
-let closed = false, unsubLock = null, unlockArm = 0;
+let closed = false, unsubLock = null, unlockArm = 0, lockArm = 0;
 let editIdx = -1;
 
 function normCfg(c){
@@ -1588,6 +1588,7 @@ function applyLock(){
   document.body.classList.toggle('locked', closed);
   $('#lockOn').disabled = closed; $('#lockOff').disabled = !closed;
   $('#lockOff').textContent = '🔓 締め解除'; unlockArm = 0;
+  $('#lockOn').textContent = '🔒 締め'; lockArm = 0;
   $('#lockSt').hidden = !closed; $('#att').disabled = closed;
   document.querySelectorAll('#tbl input.ci').forEach(i => i.blur());
   updUndo();
@@ -1605,7 +1606,11 @@ async function setLock(v){
   const [y, m, d] = date.split('-');
   toast(v ? `${storeName()} ${+m}/${+d} を締めました（編集できません）` : `${storeName()} ${+m}/${+d} の締めを解除しました`);
 }
-$('#lockOn').onclick = () => { if (!closed) setLock(true); };
+$('#lockOn').onclick = () => {
+  if (closed) return;
+  if (Date.now() - lockArm > 3000) { lockArm = Date.now(); $('#lockOn').textContent = 'もう一度押すと締め'; setTimeout(() => { if (!closed && Date.now() - lockArm >= 3000) $('#lockOn').textContent = '🔒 締め'; }, 3100); return; }
+  lockArm = 0; setLock(true);
+};
 $('#lockOff').onclick = () => {
   if (!closed) return;
   if (Date.now() - unlockArm > 3000) { unlockArm = Date.now(); $('#lockOff').textContent = 'もう一度押すと解除'; setTimeout(() => { if (closed && Date.now() - unlockArm >= 3000) { $('#lockOff').textContent = '🔓 締め解除'; } }, 3100); return; }
@@ -1644,6 +1649,11 @@ function renderGoals(){
 function goalsFor(sid){ if (!cfg.goals || typeof cfg.goals !== 'object') cfg.goals = {}; const k = String(sid); if (!Array.isArray(cfg.goals[k])) cfg.goals[k] = []; return cfg.goals[k]; }
 $('#goalStore').onchange = e => { goalSid = e.target.value; renderGoals(); };
 $('#addGoal').onclick = () => { goalsFor(goalSid).push({ item: '', n: '' }); renderGoals(); const s = $('#goalBody').querySelector('tr:last-child select'); if (s) s.focus(); };
+$('#goalBody').addEventListener('input', e => {
+  const t = e.target; if (t.dataset.gf !== 'n') return;
+  const g = goalsFor(goalSid)[+t.dataset.i]; if (!g) return;
+  g.n = t.value === '' ? '' : Math.max(0, num(t.value)); saveCfg(); paintGoals();
+});
 $('#goalBody').addEventListener('change', e => {
   const t = e.target; if (!t.dataset.gf) return;
   const g = goalsFor(goalSid)[+t.dataset.i]; if (!g) return;
